@@ -10,7 +10,7 @@ import (
 	"github.com/bluesky-social/indigo/lex/util"
 )
 
-func FetchTags(c util.LexClient, did string) bool {
+func FetchTags(c util.LexClient, did string) (bool, *agnostic.RepoGetRecord_Output) {
 	ctx := context.Background()
 
 	ans, err := agnostic.RepoGetRecord(ctx, c, "", "fun.arken.tags", did, "self")
@@ -19,12 +19,12 @@ func FetchTags(c util.LexClient, did string) bool {
 
 		if strings.Contains(err.Error(), "RecordNotFound") {
 			fmt.Printf("404 arken: fun.arken.tags not found\n%s\n", err)
-			return false
+			return false, nil
 		}
 	}
 
 	if ans != nil {
 		fmt.Println("fun.arken.tags found")
 	}
-	return true
+	return true, ans
 }

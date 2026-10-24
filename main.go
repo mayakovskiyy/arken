@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"strings"
 
 	// "net/http"
 	// "time"
@@ -32,6 +31,7 @@ func main() {
 	var description string
 	var comp templ.Component
 	var tag1, tag2, tag3, tag4, tag5 string
+	var command string
 
 	fmt.Scan(&handle)
 	fmt.Scan(&password)
@@ -51,24 +51,27 @@ func main() {
 
 	if profile != true {
 		fmt.Scan(&description)
-		if strings.Contains(description, "}") {
-			fmt.Println("arken: your description shouldn't contaion `}` symbol")
-			description = ""
-			fmt.Scan(&description)
-		}
 		pfuncs.WriteDescription(ctx, description, handle, did, client)
 	}
 
-	tags := tagsfuncs.FetchTags(client, did)
+	tags, tags_rec := tagsfuncs.FetchTags(client, did)
+	tags_check := tagsfuncs.CheckTags(tags_rec)
 
-	if tags != true {
+	if tags != true || tags_check == true {
+		tagNum := []*string{&tag1, &tag2, &tag3, &tag4, &tag5}
+		tagDesc := []string{"main", "hobby", "first fandom", "second fandom", "minor activity"}
+
 		for i := 0; i < 5; i++ {
-			tagNum := []string{tag1, tag2, tag3, tag4, tag5}
-			tagDesc := []string{"main", "hobby", "first fandom", "second fandom", "minor activity"}
 			fmt.Printf("Enter your %s tag:", tagDesc[i])
 			fmt.Scan(tagNum[i])
 		}
-		tagsfuncs.WriteTags(ctx, did, client, tag1, tag2, tag3, tag4, tag5)
+		switch {
+		case tags != true:
+			tagsfuncs.WriteTags(ctx, did, client, tag1, tag2, tag3, tag4, tag5, false)
+		case tags_check == true:
+			tagsfuncs.WriteTags(ctx, did, client, tag1, tag2, tag3, tag4, tag5, true)
+		}
+
 	}
 
 	profileData := pfuncs.ParseDesc(pfuncs.GetDescription(did, client, ctx))
@@ -99,4 +102,6 @@ func main() {
 
 	fmt.Println("arken: listening on :3000")
 	http.ListenAndServe(":3000", nil)
+
+	fmt.Scan(&command)
 }

@@ -30,7 +30,9 @@ func (a *Tags) MarshalCBOR(w io.Writer) error {
 	return err
 }
 
-func WriteTags(ctx context.Context, did string, c lexutil.LexClient, tag1 string, tag2 string, tag3 string, tag4 string, tag5 string) {
+func WriteTags(ctx context.Context, did string, c lexutil.LexClient, tag1 string, tag2 string, tag3 string, tag4 string, tag5 string, edit bool) {
+	var newCid *string
+
 	tagsData := &arken.ArkenTags{
 		Tag_main:           tag1,
 		Tag_hobby:          tag2,
@@ -40,6 +42,26 @@ func WriteTags(ctx context.Context, did string, c lexutil.LexClient, tag1 string
 	}
 	tDataAdapted := &Tags{ArkenTags: tagsData}
 	decodedData := &lexutil.LexiconTypeDecoder{Val: tDataAdapted}
+
+	if edit == true {
+		bl, rec := FetchTags(c, did)
+		fmt.Println("record (fun.arken.tags), %w", bl)
+		if rec != nil {
+			newCid = rec.Cid
+		}
+
+		_, err := atproto.RepoPutRecord(ctx, c, &atproto.RepoPutRecord_Input{
+			Collection: "fun.arken.tags",
+			Repo:       did,
+			Rkey:       "self",
+			Record:     decodedData,
+			SwapRecord: newCid,
+		})
+		if err != nil {
+			fmt.Println(err)
+		}
+	}
+
 	_, err := atproto.RepoPutRecord(ctx, c, &atproto.RepoPutRecord_Input{
 		Collection: "fun.arken.tags",
 		Repo:       did,

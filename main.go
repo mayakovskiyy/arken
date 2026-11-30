@@ -2,34 +2,116 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"net/http"
-
-	// "net/http"
-	// "time"
+	"strings"
 
 	fetchers "arken/fetchers"
-	// arken "arken/lexicons/api/arken"
 	pfuncs "arken/profile_funcs"
 	tagsfuncs "arken/profile_funcs/tags"
-	// "io"
 
-	// "github.com/bluesky-social/indigo/api/atproto"
 	"github.com/a-h/templ"
 	"github.com/bluesky-social/indigo/atproto/atclient"
 	"github.com/bluesky-social/indigo/atproto/identity"
 	"github.com/bluesky-social/indigo/atproto/syntax"
-	// lexutil "github.com/bluesky-social/indigo/lex/util"
-	// "github.com/bluesky-social/indigo/lex/util"
 )
 
+func serveApp(store *ProfileStore, addr string) {
+	fs := http.FileServer(http.Dir("./static"))
+	http.Handle("/static/", http.StripPrefix("/static/", fs))
+
+	registerAPIRoutes(store)
+
+	http.HandleFunc("/connect", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/profile?connect=bluesky", http.StatusFound)
+	})
+
+	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			templ.Handler(homePage(store.Get())).ServeHTTP(w, r)
+			return
+		}
+		if r.URL.Path == "/profile" {
+			openBluesky := r.URL.Query().Get("connect") == "bluesky"
+			templ.Handler(profilePage(store.Get(), openBluesky, false)).ServeHTTP(w, r)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/@") {
+			reqHandle := CleanBlueskyInput(strings.TrimPrefix(r.URL.Path, "/@"))
+			if reqHandle == "" {
+				http.Redirect(w, r, "/profile", http.StatusFound)
+				return
+			}
+			cur := store.Get()
+			if strings.EqualFold(reqHandle, cur.Handle) || (cur.BlueskyConnected && cur.BlueskyHandle != "" && strings.EqualFold(reqHandle, cur.BlueskyHandle)) {
+				openBluesky := r.URL.Query().Get("connect") == "bluesky"
+				templ.Handler(profilePage(cur, openBluesky, false)).ServeHTTP(w, r)
+				return
+			}
+			res, err := ResolveAndLinkBluesky(r.Context(), reqHandle, "")
+			if err != nil {
+				w.WriteHeader(http.StatusNotFound)
+				templ.Handler(profileNotFoundPage(reqHandle, err.Error())).ServeHTTP(w, r)
+				return
+			}
+			name := res.DisplayName
+			if name == "" {
+				name = res.Handle
+			}
+			lookedUp := ProfileData{
+				Name:             name,
+				Handle:           res.Handle,
+				DID:              res.DID,
+				Description:      res.Description,
+				AvatarURL:        res.AvatarURL,
+				BannerURL:        res.BannerURL,
+				Bluesky:          res.BlueskyURL,
+				BlueskyHandle:    res.Handle,
+				BlueskyDID:       res.DID,
+				BlueskyConnected: res.BlueskyURL != "",
+				Tangled:          res.Tangled,
+				Streamplace:      res.Streamplace,
+				Pinkleap:         res.Pinkleap,
+			}
+			templ.Handler(profilePage(lookedUp, false, true)).ServeHTTP(w, r)
+			return
+		}
+		http.NotFound(w, r)
+	})
+
+	fmt.Printf("arken: listening on http://localhost%s\n", addr)
+	if err := http.ListenAndServe(addr, nil); err != nil {
+		fmt.Printf("server error: %v\n", err)
+	}
+}
+
 func main() {
+	demoFlag := flag.Bool("demo", false, "run local demo preview on port 3000 without ATProto login")
+	flag.Parse()
+
+	if *demoFlag {
+		store := NewProfileStore(ProfileData{
+			Name:             "Arken",
+			Handle:           "arken.fun",
+			Description:      "AT Protocol link hub & personal page for the decentralized web.",
+			AvatarURL:        "",
+			Bluesky:          "",
+			BlueskyConnected: false,
+			Tangled:          "https://tangled.sh",
+			Streamplace:      "@arken.zone",
+			Pinkleap:         "https://pinkleap.com",
+			Tags:             []string{"atproto", "bluesky", "golang", "decentralized", "hub"},
+		})
+		serveApp(store, ":3000")
+		return
+	}
+
 	ctx := context.Background()
 
 	var handle string
 	var password string
 	var description string
-	var comp templ.Component
 	var tag1, tag2, tag3, tag4, tag5 string
 	var command string
 
@@ -80,28 +162,45 @@ func main() {
 	avatar := pfuncs.FetchAvatar(did, client, ctx)
 	fmt.Println(avatar)
 
-	tangledProfile := fetchers.FetchTangled(handle, client, did)
+	tangledProfile := strings.TrimSpace(fetchers.FetchTangled(handle, client, did))
 	if tangledProfile != "" {
-		fmt.Printf("Tangled profile: %s", tangledProfile)
+		fmt.Printf("Tangled profile: %s\n", tangledProfile)
 	}
-	blueskyProfile := fetchers.FetchBluesky(handle, client, did)
+	blueskyProfile := strings.TrimSpace(fetchers.FetchBluesky(handle, client, did))
 	if blueskyProfile != "" {
-		fmt.Printf("Bluesky profile: %s", blueskyProfile)
+		fmt.Printf("Bluesky profile: %s\n", blueskyProfile)
 	}
-	pinkleapProfile := fetchers.FetchPinkleap(handle, client, did)
+	pinkleapProfile := strings.TrimSpace(fetchers.FetchPinkleap(handle, client, did))
 	if pinkleapProfile != "" {
 		fmt.Printf("Pinkleap profile: %s\n", pinkleapProfile)
 	}
-	streamplaceProfile := fetchers.FetchStreamplace(handle, client, did)
+	streamplaceProfile := strings.TrimSpace(fetchers.FetchStreamplace(handle, client, did))
 	if streamplaceProfile != "" {
-		fmt.Printf("Streamplace profile: %s", streamplaceProfile)
+		fmt.Printf("Streamplace profile: %s\n", streamplaceProfile)
 	}
 
-	comp = page(handle, profileData, blueskyProfile, tangledProfile, streamplaceProfile, pinkleapProfile, fmt.Sprintf("https://cdn.bsky.app/img/avatar/plain/%s/%s@jpeg", did, avatar), tag1, tag2, tag3, tag4, tag5)
-	http.Handle("/", templ.Handler(comp))
+	avatarURL := ""
+	if avatar != "" {
+		avatarURL = fmt.Sprintf("https://cdn.bsky.app/img/avatar/plain/%s/%s@jpeg", did, avatar)
+	}
 
-	fmt.Println("arken: listening on :3000")
-	http.ListenAndServe(":3000", nil)
+	store := NewProfileStore(ProfileData{
+		Name:             handle,
+		Handle:           handle,
+		DID:              did,
+		Description:      profileData,
+		AvatarURL:        avatarURL,
+		Bluesky:          blueskyProfile,
+		BlueskyHandle:    handle,
+		BlueskyDID:       did,
+		BlueskyConnected: blueskyProfile != "",
+		Tangled:          tangledProfile,
+		Streamplace:      streamplaceProfile,
+		Pinkleap:         pinkleapProfile,
+		Tags:             []string{tag1, tag2, tag3, tag4, tag5},
+	})
+
+	serveApp(store, ":3000")
 
 	fmt.Scan(&command)
 }

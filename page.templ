@@ -1,22 +1,2209 @@
 package main
 
+import (
+	"strconv"
+	"strings"
+)
+
+type ProfileData struct {
+	Name             string   `json:"name"`
+	Handle           string   `json:"handle"`
+	DID              string   `json:"did"`
+	Description      string   `json:"description"`
+	AvatarURL        string   `json:"avatarUrl"`
+	BannerURL        string   `json:"bannerUrl"`
+	Bluesky          string   `json:"bluesky"`
+	BlueskyHandle    string   `json:"blueskyHandle"`
+	BlueskyDID       string   `json:"blueskyDid"`
+	BlueskyConnected bool     `json:"blueskyConnected"`
+	Tangled          string   `json:"tangled"`
+	Streamplace      string   `json:"streamplace"`
+	Pinkleap         string   `json:"pinkleap"`
+	Tags             []string `json:"tags"`
+}
+
+func getFirstLetter(s string) string {
+	r := []rune(strings.TrimSpace(s))
+	if len(r) > 0 {
+		return strings.ToUpper(string(r[0:1]))
+	}
+	return "?"
+}
+
+func joinTags(tags []string) string {
+	var clean []string
+	for _, t := range tags {
+		t = strings.TrimSpace(t)
+		if t != "" {
+			clean = append(clean, t)
+		}
+	}
+	return strings.Join(clean, ", ")
+}
+
+func hasAnyTag(tags []string) bool {
+	for _, t := range tags {
+		if strings.TrimSpace(t) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// homePage renders the main entry screen for arken.fun (Figma Frame 3)
+templ homePage(active ProfileData) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="UTF-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<title>arken.fun | AT Proto link hub</title>
+			<link rel="preconnect" href="https://fonts.googleapis.com"/>
+			<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+			<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+			<style>
+				:root {
+					color-scheme: dark;
+					--bg-void: #000000;
+					--bg-panel: #141414;
+					--bg-input: #1a1a1a;
+					--bg-panel-hover: #222222;
+					--border-default: #3a3a3a;
+					--border-strong: #666666;
+					--text-primary: #ffffff;
+					--text-secondary: #d4d4d4;
+					--text-muted: #a3a3a3;
+					--brand-red: #ff0000;
+					--brand-red-cta: #d90000;
+					--brand-red-hover: #b80000;
+					--brand-bsky: #0d73e6;
+					--brand-bsky-hover: #0a5ec0;
+					--semantic-success: #34d399;
+					--semantic-error: #f87171;
+					--radius-md: 8px;
+					--radius-lg: 12px;
+					--radius-full: 9999px;
+					--ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+				}
+
+				*, *::before, *::after {
+					margin: 0;
+					padding: 0;
+					box-sizing: border-box;
+				}
+
+				html, body {
+					width: 100%;
+					min-height: 100vh;
+					overflow-x: hidden;
+					background-color: var(--bg-void);
+					color: var(--text-primary);
+					font-family: 'Inter', system-ui, -apple-system, sans-serif;
+					-webkit-font-smoothing: antialiased;
+				}
+
+				body {
+					display: flex;
+					flex-direction: column;
+					align-items: center;
+					justify-content: center;
+					padding: 32px 20px;
+					text-align: center;
+				}
+
+				.sr-only {
+					position: absolute;
+					width: 1px;
+					height: 1px;
+					padding: 0;
+					margin: -1px;
+					overflow: hidden;
+					clip: rect(0, 0, 0, 0);
+					white-space: nowrap;
+					border: 0;
+				}
+
+				:focus-visible {
+					outline: 2px solid var(--text-primary);
+					outline-offset: 2px;
+				}
+
+				.home-container {
+					display: flex;
+					flex-direction: column;
+					align-items: center;
+					max-width: 520px;
+					width: 100%;
+				}
+
+				.home-logo {
+					width: 112px;
+					height: 112px;
+					margin-bottom: 24px;
+					display: block;
+				}
+
+				.home-title {
+					font-size: clamp(44px, 8vw, 72px);
+					font-weight: 800;
+					letter-spacing: -0.03em;
+					color: var(--text-primary);
+					line-height: 1.05;
+					margin-bottom: 8px;
+				}
+
+				.home-subtitle {
+					font-size: clamp(18px, 3vw, 24px);
+					font-weight: 400;
+					color: var(--text-muted);
+					letter-spacing: -0.01em;
+					margin-bottom: 40px;
+				}
+
+				.search-form {
+					width: 100%;
+					margin-bottom: 16px;
+					text-align: left;
+				}
+
+				.search-label {
+					display: block;
+					font-size: 14px;
+					font-weight: 500;
+					color: var(--text-secondary);
+					margin-bottom: 8px;
+				}
+
+				.search-row {
+					display: flex;
+					gap: 8px;
+					width: 100%;
+				}
+
+				.search-input {
+					flex: 1;
+					min-width: 0;
+					min-height: 48px;
+					background-color: var(--bg-input);
+					border: 1px solid var(--border-strong);
+					border-radius: var(--radius-md);
+					padding: 0 16px;
+					font-size: 16px;
+					color: var(--text-primary);
+					font-family: inherit;
+					transition: border-color 120ms ease-out;
+				}
+
+				.search-input:focus {
+					border-color: var(--brand-red);
+				}
+
+				.search-input::placeholder {
+					color: var(--text-muted);
+				}
+
+				.search-btn {
+					min-height: 48px;
+					min-width: 96px;
+					padding: 0 20px;
+					background-color: var(--brand-red-cta);
+					color: var(--text-primary);
+					border: none;
+					border-radius: var(--radius-md);
+					font-size: 15px;
+					font-weight: 600;
+					font-family: inherit;
+					cursor: pointer;
+					transition: background-color 120ms ease-out, transform 100ms ease-out;
+				}
+
+				.search-btn:hover {
+					background-color: var(--brand-red-hover);
+				}
+
+				.search-btn:active {
+					transform: scale(0.97);
+				}
+
+				.form-error {
+					margin-top: 8px;
+					font-size: 14px;
+					color: var(--semantic-error);
+					min-height: 20px;
+				}
+
+				.actions-row {
+					display: flex;
+					flex-wrap: wrap;
+					gap: 12px;
+					align-items: center;
+					justify-content: center;
+					width: 100%;
+					margin-top: 8px;
+				}
+
+				.nav-link {
+					display: inline-flex;
+					align-items: center;
+					justify-content: center;
+					gap: 8px;
+					min-height: 44px;
+					padding: 0 18px;
+					border-radius: var(--radius-md);
+					font-size: 14px;
+					font-weight: 500;
+					text-decoration: none;
+					border: 1px solid var(--border-default);
+					background-color: var(--bg-panel);
+					color: var(--text-secondary);
+					transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out, transform 100ms ease-out;
+				}
+
+				.nav-link:hover {
+					background-color: var(--bg-panel-hover);
+					border-color: var(--border-strong);
+					color: var(--text-primary);
+				}
+
+				.nav-link:active {
+					transform: scale(0.97);
+				}
+
+				.nav-link-bsky {
+					background-color: var(--brand-bsky);
+					border-color: var(--brand-bsky);
+					color: var(--text-primary);
+					font-weight: 600;
+				}
+
+				.nav-link-bsky:hover {
+					background-color: var(--brand-bsky-hover);
+					border-color: var(--brand-bsky-hover);
+					color: var(--text-primary);
+				}
+
+				.status-dot {
+					width: 8px;
+					height: 8px;
+					border-radius: var(--radius-full);
+					background-color: var(--semantic-success);
+					flex-shrink: 0;
+				}
+
+				@media (max-width: 480px) {
+					.search-row {
+						flex-direction: column;
+					}
+					.search-btn {
+						width: 100%;
+					}
+					.actions-row {
+						flex-direction: column;
+					}
+					.nav-link {
+						width: 100%;
+					}
+				}
+
+				@media (prefers-reduced-motion: reduce) {
+					* {
+						transition-duration: 0.01ms !important;
+						transform: none !important;
+					}
+				}
+			</style>
+		</head>
+		<body>
+			<main class="home-container" data-node-id="21:21">
+				<!-- Red Arken Logo from Figma Vector 3 & 4 -->
+				<svg class="home-logo" viewBox="160 300 700 420" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Arken logo">
+					<path d="M369.31 708H202.399C182.666 708 170.333 686.639 180.199 669.55L377.104 328.5C381.928 320.146 390.841 315 400.487 315H565.032C585.817 315 598.807 337.5 588.415 355.5L392.693 694.5C387.87 702.854 378.956 708 369.31 708Z" fill="#FF0000" stroke="#FF0000"></path>
+					<path d="M654.487 708H821.399C841.131 708 853.464 686.639 843.598 669.55L646.693 328.5C641.87 320.146 632.956 315 623.31 315H458.765C437.981 315 424.99 337.5 435.383 355.5L631.104 694.5C635.928 702.854 644.841 708 654.487 708Z" fill="#FF0000" stroke="#FF0000"></path>
+				</svg>
+
+				<h1 class="home-title" data-node-id="21:27">arken.fun</h1>
+				<p class="home-subtitle" data-node-id="21:28">AT Proto link hub</p>
+
+				<form class="search-form" onsubmit="event.preventDefault(); goToProfile();" novalidate>
+					<label for="handleInput" class="search-label">Find any ATProto profile</label>
+					<div class="search-row">
+						<input
+							type="text"
+							id="handleInput"
+							class="search-input"
+							placeholder="bsky.app or alice.bsky.social"
+							autocomplete="username"
+							spellcheck="false"
+							aria-describedby="homeSearchError"
+						/>
+						<button type="submit" class="search-btn">View</button>
+					</div>
+					<p id="homeSearchError" class="form-error" role="alert" aria-live="polite"></p>
+				</form>
+
+				<div class="actions-row">
+					<a href="/profile" class="nav-link">
+						if active.BlueskyConnected && active.BlueskyHandle != "" {
+							<span class="status-dot" aria-hidden="true"></span>
+							<span>My profile ({"@"}{ active.BlueskyHandle })</span>
+						} else {
+							<span>Open my profile</span>
+						}
+					</a>
+					<a href="/profile?connect=bluesky" class="nav-link nav-link-bsky">
+						if active.BlueskyConnected {
+							<span>Manage Bluesky link</span>
+						} else {
+							<span>Link Bluesky</span>
+						}
+					</a>
+				</div>
+			</main>
+
+			<script>
+				function goToProfile() {
+					const input = document.getElementById('handleInput');
+					const errEl = document.getElementById('homeSearchError');
+					const raw = input.value.trim();
+					if (!raw) {
+						errEl.textContent = 'Enter a handle such as bsky.app to view a profile.';
+						input.setAttribute('aria-invalid', 'true');
+						input.focus();
+						return;
+					}
+					errEl.textContent = '';
+					input.removeAttribute('aria-invalid');
+					const clean = raw.replace(/^@/, '').replace(/^https?:\/\/bsky\.app\/profile\//i, '').replace(/\/+$/, '');
+					window.location.href = '/@' + encodeURIComponent(clean);
+				}
+			</script>
+		</body>
+	</html>
+}
+
+// profileNotFoundPage renders a helpful flat error view when a looked-up ATProto handle fails to resolve
+templ profileNotFoundPage(handle string, reason string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="UTF-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<title>Profile not found | arken.fun</title>
+			<link rel="preconnect" href="https://fonts.googleapis.com"/>
+			<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+			<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+			<style>
+				*, *::before, *::after {
+					margin: 0;
+					padding: 0;
+					box-sizing: border-box;
+				}
+
+				body {
+					min-height: 100vh;
+					background-color: #262626;
+					color: #ffffff;
+					font-family: 'Inter', system-ui, -apple-system, sans-serif;
+					display: flex;
+					align-items: center;
+					justify-content: center;
+					padding: 24px 16px;
+				}
+
+				.error-card {
+					width: 520px;
+					max-width: 100%;
+					background-color: #373737;
+					border: 1px solid #4a4a4a;
+					border-radius: 24px;
+					padding: 32px;
+					text-align: center;
+				}
+
+				.error-brand {
+					display: inline-block;
+					font-size: 20px;
+					font-weight: 600;
+					color: #ffffff;
+					text-decoration: none;
+					margin-bottom: 24px;
+				}
+
+				.error-title {
+					font-size: 28px;
+					font-weight: 800;
+					letter-spacing: -0.02em;
+					margin-bottom: 12px;
+					word-break: break-word;
+				}
+
+				.error-body {
+					font-size: 16px;
+					line-height: 1.5;
+					color: #d4d4d4;
+					margin-bottom: 28px;
+				}
+
+				.error-actions {
+					display: flex;
+					flex-wrap: wrap;
+					gap: 12px;
+					justify-content: center;
+				}
+
+				.btn {
+					display: inline-flex;
+					align-items: center;
+					justify-content: center;
+					min-height: 44px;
+					padding: 0 20px;
+					border-radius: 8px;
+					font-size: 15px;
+					font-weight: 600;
+					text-decoration: none;
+					border: 1px solid #6e6e6e;
+					color: #ffffff;
+					background-color: #565656;
+				}
+
+				.btn:hover {
+					background-color: #686868;
+				}
+
+				.btn-primary {
+					background-color: #d90000;
+					border-color: #d90000;
+				}
+
+				.btn-primary:hover {
+					background-color: #b80000;
+				}
+			</style>
+		</head>
+		<body>
+			<main class="error-card">
+				<a href="/" class="error-brand">arken.fun</a>
+				<h1 class="error-title">Could not load {"@"}{ handle }</h1>
+				<p class="error-body">{ reason }</p>
+				<div class="error-actions">
+					<a href="/" class="btn btn-primary">Back to search</a>
+					<a href="/profile?connect=bluesky" class="btn">Link your Bluesky</a>
+				</div>
+			</main>
+		</body>
+	</html>
+}
+
+// profilePage renders the flat shadow-free Arken profile card + Streamplace modal + Profile Settings drawer
+templ profilePage(data ProfileData, openBluesky bool, readOnly bool) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="UTF-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+			<title>{ data.Name } | arken.fun</title>
+			<link rel="preconnect" href="https://fonts.googleapis.com"/>
+			<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+			<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+			<style>
+				:root {
+					color-scheme: dark;
+					/* Surfaces (strictly flat — zero shadows) */
+					--bg-canvas: #262626;
+					--bg-card: #373737;
+					--bg-subcard: #2b2b2b;
+					--bg-input: #1e1e1e;
+					--bg-control: #565656;
+					--bg-control-hover: #686868;
+					--bg-placeholder: #d9d9d9;
+
+					/* Borders (WCAG AA >= 3:1 for interactive controls) */
+					--border-subtle: #4a4a4a;
+					--border-control: #767676;
+
+					/* Typography */
+					--text-primary: #ffffff;
+					--text-secondary: #d4d4d4;
+					--text-muted: #ababab;
+					--text-on-light: #373737;
+
+					/* Accents & Semantics */
+					--brand-bsky: #0d73e6;
+					--brand-bsky-hover: #0a5ec0;
+					--semantic-success: #34d399;
+					--semantic-success-bg: rgba(52, 211, 153, 0.14);
+					--semantic-error: #f87171;
+					--semantic-error-bg: rgba(248, 113, 113, 0.14);
+
+					/* Spacing & Radii */
+					--radius-sm: 4px;
+					--radius-md: 8px;
+					--radius-lg: 12px;
+					--radius-card: 24px;
+					--radius-avatar-outer: 27px;
+					--radius-avatar-inner: 23px;
+					--radius-modal: 33px;
+					--radius-full: 9999px;
+
+					/* Motion */
+					--ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+				}
+
+				*, *::before, *::after {
+					margin: 0;
+					padding: 0;
+					box-sizing: border-box;
+				}
+
+				html, body {
+					width: 100%;
+					min-height: 100vh;
+					overflow-x: hidden;
+					background-color: var(--bg-canvas);
+					color: var(--text-primary);
+					font-family: 'Inter', system-ui, -apple-system, sans-serif;
+					-webkit-font-smoothing: antialiased;
+				}
+
+				body {
+					display: flex;
+					align-items: center;
+					justify-content: center;
+					padding: 32px 16px;
+				}
+
+				body.scroll-locked {
+					overflow: hidden;
+				}
+
+				:focus-visible {
+					outline: 2px solid var(--text-primary);
+					outline-offset: 2px;
+				}
+
+				/* Main Card (828px x 744px) — FLAT, ZERO SHADOWS */
+				.profile-card {
+					width: 100%;
+					max-width: 828px;
+					min-width: 0;
+					min-height: 744px;
+					background-color: var(--bg-card);
+					border-radius: var(--radius-card);
+					position: relative;
+					display: flex;
+					flex-direction: column;
+					overflow: hidden;
+				}
+
+				/* Card Top Bar */
+				.card-top {
+					min-height: 44px;
+					display: flex;
+					align-items: center;
+					justify-content: center;
+					background-color: var(--bg-card);
+					padding: 6px 16px;
+					flex-shrink: 0;
+				}
+
+				.brand-title {
+					font-size: 22px;
+					font-weight: 600;
+					color: var(--text-primary);
+					text-decoration: none;
+					letter-spacing: -0.02em;
+					padding: 6px 12px;
+					border-radius: var(--radius-md);
+					transition: background-color 120ms ease-out;
+				}
+
+				.brand-title:hover {
+					background-color: rgba(255, 255, 255, 0.06);
+				}
+
+				/* Banner Area */
+				.banner {
+					width: 100%;
+					height: 291px;
+					background-color: var(--bg-placeholder);
+					position: relative;
+					overflow: hidden;
+					flex-shrink: 0;
+				}
+
+				.banner img {
+					width: 100%;
+					height: 100%;
+					object-fit: cover;
+					display: block;
+				}
+
+				/* Avatar Row */
+				.avatar-row {
+					position: relative;
+					margin-top: -116px;
+					display: flex;
+					justify-content: center;
+					align-items: flex-end;
+					z-index: 10;
+					padding: 0 24px;
+				}
+
+				.avatar-wrapper {
+					position: relative;
+					display: flex;
+					align-items: center;
+					justify-content: center;
+				}
+
+				.avatar-outline {
+					width: 233px;
+					height: 233px;
+					background-color: var(--bg-control);
+					border-radius: var(--radius-avatar-outer);
+					display: flex;
+					align-items: center;
+					justify-content: center;
+				}
+
+				.avatar-inner {
+					width: 221px;
+					height: 221px;
+					background-color: var(--bg-placeholder);
+					border-radius: var(--radius-avatar-inner);
+					overflow: hidden;
+					display: flex;
+					align-items: center;
+					justify-content: center;
+				}
+
+				.avatar-inner img {
+					width: 100%;
+					height: 100%;
+					object-fit: cover;
+					display: block;
+				}
+
+				.avatar-fallback {
+					font-size: 76px;
+					font-weight: 800;
+					color: var(--bg-control);
+					user-select: none;
+					display: flex;
+					align-items: center;
+					justify-content: center;
+					width: 100%;
+					height: 100%;
+				}
+
+				/* Action Buttons (44x44 ergonomic flat targets) */
+				.action-buttons {
+					position: absolute;
+					left: calc(50% + 233px / 2 + 24px);
+					bottom: 0;
+					display: flex;
+					gap: 8px;
+					align-items: center;
+				}
+
+				.btn-action {
+					width: 44px;
+					height: 44px;
+					background-color: var(--bg-control);
+					border-radius: 6px;
+					border: 1px solid transparent;
+					display: inline-flex;
+					align-items: center;
+					justify-content: center;
+					cursor: pointer;
+					transition: background-color 120ms ease-out, transform 100ms ease-out;
+					color: var(--text-primary);
+				}
+
+				.btn-action:hover {
+					background-color: var(--bg-control-hover);
+				}
+
+				.btn-action:active {
+					transform: scale(0.95);
+				}
+
+				.btn-action svg {
+					width: 24px;
+					height: 24px;
+					display: block;
+				}
+
+				/* Profile Information */
+				.profile-body {
+					width: 100%;
+					min-width: 0;
+					display: flex;
+					flex-direction: column;
+					align-items: center;
+					text-align: center;
+					padding: 20px 32px 32px;
+					flex-grow: 1;
+				}
+
+				.name {
+					font-size: clamp(32px, 5.5vw, 56px);
+					font-weight: 800;
+					color: var(--text-primary);
+					line-height: 1.1;
+					margin-top: 8px;
+					letter-spacing: -0.025em;
+					word-break: break-word;
+				}
+
+				.handle-row {
+					display: inline-flex;
+					align-items: center;
+					gap: 8px;
+					margin-top: 8px;
+					flex-wrap: wrap;
+					justify-content: center;
+				}
+
+				.handle {
+					font-size: 14px;
+					font-weight: 400;
+					color: var(--text-muted);
+					letter-spacing: 0.01em;
+				}
+
+				.bsky-verified-chip {
+					display: inline-flex;
+					align-items: center;
+					gap: 6px;
+					font-size: 12px;
+					font-weight: 500;
+					color: var(--text-secondary);
+					background-color: var(--bg-subcard);
+					border: 1px solid var(--border-subtle);
+					padding: 3px 10px;
+					border-radius: var(--radius-full);
+					text-decoration: none;
+				}
+
+				.bsky-verified-chip:hover {
+					border-color: var(--border-control);
+					color: var(--text-primary);
+				}
+
+				.description {
+					font-size: clamp(17px, 2.2vw, 22px);
+					font-weight: 400;
+					color: var(--text-primary);
+					line-height: 1.45;
+					max-width: 52ch;
+					margin: 20px auto 16px;
+					word-break: break-word;
+					white-space: pre-line;
+				}
+
+				/* Tags */
+				.tags-container {
+					display: flex;
+					flex-wrap: wrap;
+					gap: 8px;
+					justify-content: center;
+					margin: 4px 0 24px;
+					list-style: none;
+				}
+
+				.tag-item {
+					font-size: 14px;
+					color: var(--text-secondary);
+					background-color: var(--bg-subcard);
+					border: 1px solid var(--border-subtle);
+					padding: 4px 12px;
+					border-radius: 6px;
+				}
+
+				/* Bottom Socials & Link Bluesky Prompt */
+				.socials-area {
+					margin-top: auto;
+					display: flex;
+					flex-direction: column;
+					align-items: center;
+					gap: 12px;
+					padding-bottom: 4px;
+				}
+
+				.link-bsky-cta {
+					display: inline-flex;
+					align-items: center;
+					gap: 8px;
+					min-height: 44px;
+					padding: 0 16px;
+					background-color: var(--brand-bsky);
+					color: var(--text-primary);
+					border: none;
+					border-radius: var(--radius-md);
+					font-size: 14px;
+					font-weight: 600;
+					font-family: inherit;
+					cursor: pointer;
+					transition: background-color 120ms ease-out, transform 100ms ease-out;
+				}
+
+				.link-bsky-cta:hover {
+					background-color: var(--brand-bsky-hover);
+				}
+
+				.link-bsky-cta:active {
+					transform: scale(0.97);
+				}
+
+				.socials-bar {
+					background-color: var(--bg-control);
+					border-radius: var(--radius-md);
+					display: inline-flex;
+					align-items: center;
+					gap: 6px;
+					padding: 4px;
+				}
+
+				.social-btn {
+					width: 36px;
+					height: 36px;
+					background-color: var(--bg-card);
+					border-radius: var(--radius-sm);
+					display: inline-flex;
+					align-items: center;
+					justify-content: center;
+					border: 1px solid transparent;
+					cursor: pointer;
+					text-decoration: none;
+					transition: background-color 120ms ease-out, border-color 120ms ease-out, transform 100ms ease-out;
+				}
+
+				.social-btn:hover {
+					background-color: #464646;
+				}
+
+				.social-btn:active {
+					transform: scale(0.94);
+				}
+
+				.social-btn.unlinked {
+					opacity: 0.45;
+					border-style: dashed;
+					border-color: var(--border-control);
+				}
+
+				.social-btn.unlinked:hover {
+					opacity: 0.9;
+					background-color: #464646;
+				}
+
+				.social-btn.inactive {
+					opacity: 0.35;
+					cursor: not-allowed;
+				}
+
+				.social-btn img {
+					display: block;
+					object-fit: contain;
+				}
+
+				/* Streamplace Float Modal — FLAT, ZERO SHADOWS */
+				.modal-overlay {
+					position: fixed;
+					inset: 0;
+					background: rgba(0, 0, 0, 0.52);
+					z-index: 40;
+					display: none;
+					align-items: center;
+					justify-content: center;
+					padding: 16px;
+				}
+
+				.modal-overlay.open {
+					display: flex;
+				}
+
+				.streamplace-card {
+					width: 354px;
+					max-width: 100%;
+					min-height: 231px;
+					background-color: var(--bg-card);
+					border: 1px solid var(--bg-control);
+					border-radius: var(--radius-modal);
+					position: relative;
+					display: flex;
+					flex-direction: column;
+					align-items: center;
+					text-align: center;
+					padding: 24px 20px;
+					animation: popIn 180ms var(--ease-out);
+				}
+
+				.modal-close {
+					position: absolute;
+					top: 10px;
+					right: 10px;
+					background: none;
+					border: none;
+					border-radius: var(--radius-md);
+					cursor: pointer;
+					width: 44px;
+					height: 44px;
+					display: inline-flex;
+					align-items: center;
+					justify-content: center;
+					color: var(--text-secondary);
+					transition: background-color 120ms ease-out, color 120ms ease-out;
+				}
+
+				.modal-close:hover {
+					background-color: rgba(255, 255, 255, 0.08);
+					color: var(--text-primary);
+				}
+
+				.modal-close svg {
+					width: 18px;
+					height: 18px;
+					stroke: currentColor;
+					stroke-width: 2.2;
+				}
+
+				.streamplace-heading {
+					font-size: 20px;
+					font-weight: 700;
+					color: var(--text-primary);
+					margin-top: 4px;
+				}
+
+				.streamplace-box {
+					width: 243px;
+					max-width: 100%;
+					min-height: 48px;
+					background-color: var(--bg-canvas);
+					border-radius: var(--radius-md);
+					display: flex;
+					align-items: center;
+					justify-content: center;
+					margin: 24px auto 8px;
+					cursor: pointer;
+					border: 1px solid var(--border-subtle);
+					padding: 0 12px;
+					font-family: inherit;
+					transition: background-color 120ms ease-out, border-color 120ms ease-out, transform 100ms ease-out;
+				}
+
+				.streamplace-box:hover {
+					background-color: #2f2f2f;
+					border-color: var(--border-control);
+				}
+
+				.streamplace-box:active {
+					transform: scale(0.98);
+				}
+
+				.streamplace-handle {
+					font-size: 18px;
+					font-weight: 400;
+					color: var(--text-primary);
+					overflow: hidden;
+					text-overflow: ellipsis;
+					white-space: nowrap;
+				}
+
+				.streamplace-hint {
+					font-size: 12px;
+					font-weight: 400;
+					color: var(--text-muted);
+					user-select: none;
+				}
+
+				/* Profile Settings Drawer — FLAT, ZERO SHADOWS */
+				.drawer-overlay {
+					position: fixed;
+					inset: 0;
+					background: rgba(0, 0, 0, 0.52);
+					z-index: 30;
+					display: none;
+				}
+
+				.drawer-overlay.open {
+					display: block;
+				}
+
+				.settings-drawer {
+					position: fixed;
+					top: 0;
+					left: 0;
+					width: 520px;
+					max-width: 100vw;
+					height: 100vh;
+					background-color: var(--bg-card);
+					border-right: 1px solid var(--border-subtle);
+					z-index: 40;
+					transform: translateX(-100%);
+					transition: transform 220ms var(--ease-out);
+					padding: 20px 24px;
+					display: flex;
+					flex-direction: column;
+					gap: 16px;
+					overflow-y: auto;
+				}
+
+				.settings-drawer.open {
+					transform: translateX(0);
+				}
+
+				.drawer-top {
+					display: flex;
+					align-items: center;
+					justify-content: space-between;
+					gap: 12px;
+				}
+
+				.drawer-heading {
+					font-size: 28px;
+					font-weight: 800;
+					color: var(--text-primary);
+					letter-spacing: -0.02em;
+					line-height: 1.1;
+				}
+
+				.drawer-card {
+					background-color: var(--bg-subcard);
+					border: 1px solid var(--border-subtle);
+					border-radius: var(--radius-lg);
+					padding: 16px;
+					display: flex;
+					flex-direction: column;
+					gap: 12px;
+				}
+
+				.drawer-card-header {
+					display: flex;
+					align-items: center;
+					justify-content: space-between;
+					gap: 12px;
+				}
+
+				.drawer-card-title-wrap {
+					display: flex;
+					align-items: center;
+					gap: 10px;
+				}
+
+				.drawer-card-title {
+					font-size: 18px;
+					font-weight: 700;
+					color: var(--text-primary);
+				}
+
+				.status-pill {
+					font-size: 12px;
+					font-weight: 600;
+					padding: 4px 10px;
+					border-radius: var(--radius-full);
+				}
+
+				.status-pill-connected {
+					color: var(--semantic-success);
+					background-color: var(--semantic-success-bg);
+				}
+
+				.status-pill-disconnected {
+					color: var(--text-muted);
+					background-color: rgba(255, 255, 255, 0.08);
+				}
+
+				.connected-summary {
+					display: flex;
+					align-items: center;
+					gap: 12px;
+					padding: 12px;
+					background-color: var(--bg-input);
+					border: 1px solid var(--border-subtle);
+					border-radius: var(--radius-md);
+				}
+
+				.connected-mini-avatar {
+					width: 40px;
+					height: 40px;
+					border-radius: var(--radius-md);
+					background-color: var(--bg-control);
+					overflow: hidden;
+					flex-shrink: 0;
+					display: flex;
+					align-items: center;
+					justify-content: center;
+					font-weight: 700;
+					color: var(--text-primary);
+				}
+
+				.connected-mini-avatar img {
+					width: 100%;
+					height: 100%;
+					object-fit: cover;
+				}
+
+				.connected-meta {
+					min-width: 0;
+					flex: 1;
+				}
+
+				.connected-handle {
+					font-size: 15px;
+					font-weight: 600;
+					color: var(--text-primary);
+					overflow: hidden;
+					text-overflow: ellipsis;
+					white-space: nowrap;
+				}
+
+				.connected-did {
+					font-size: 12px;
+					color: var(--text-muted);
+					overflow: hidden;
+					text-overflow: ellipsis;
+					white-space: nowrap;
+					margin-top: 2px;
+				}
+
+				.connected-actions {
+					display: flex;
+					gap: 8px;
+					flex-wrap: wrap;
+				}
+
+				.field-group {
+					display: flex;
+					flex-direction: column;
+					gap: 6px;
+				}
+
+				.field-label {
+					font-size: 14px;
+					font-weight: 500;
+					color: var(--text-secondary);
+				}
+
+				.field-input, .field-textarea {
+					width: 100%;
+					min-height: 44px;
+					background-color: var(--bg-input);
+					border: 1px solid var(--border-control);
+					border-radius: var(--radius-md);
+					padding: 10px 14px;
+					font-size: 16px;
+					color: var(--text-primary);
+					font-family: inherit;
+					transition: border-color 120ms ease-out;
+				}
+
+				.field-textarea {
+					min-height: 108px;
+					resize: vertical;
+					line-height: 1.45;
+				}
+
+				.field-input::placeholder, .field-textarea::placeholder {
+					color: var(--text-muted);
+				}
+
+				.field-input[aria-invalid="true"] {
+					border-color: var(--semantic-error);
+				}
+
+				.field-help {
+					font-size: 13px;
+					color: var(--text-muted);
+					line-height: 1.4;
+				}
+
+				.field-error {
+					font-size: 13px;
+					color: var(--semantic-error);
+					line-height: 1.4;
+				}
+
+				.checkbox-row {
+					display: flex;
+					align-items: center;
+					gap: 10px;
+					min-height: 32px;
+					cursor: pointer;
+					font-size: 14px;
+					color: var(--text-secondary);
+				}
+
+				.checkbox-row input[type="checkbox"] {
+					width: 18px;
+					height: 18px;
+					accent-color: var(--brand-bsky);
+					cursor: pointer;
+				}
+
+				.advanced-details {
+					border-top: 1px solid var(--border-subtle);
+					padding-top: 12px;
+				}
+
+				.advanced-summary {
+					font-size: 14px;
+					font-weight: 500;
+					color: var(--text-secondary);
+					cursor: pointer;
+					list-style: none;
+					min-height: 32px;
+					display: flex;
+					align-items: center;
+					justify-content: space-between;
+				}
+
+				.advanced-body {
+					margin-top: 12px;
+					display: flex;
+					flex-direction: column;
+					gap: 8px;
+				}
+
+				.btn-row {
+					display: flex;
+					gap: 8px;
+					flex-wrap: wrap;
+				}
+
+				.btn-ui {
+					display: inline-flex;
+					align-items: center;
+					justify-content: center;
+					gap: 8px;
+					min-height: 44px;
+					padding: 0 18px;
+					border-radius: var(--radius-md);
+					font-size: 14px;
+					font-weight: 600;
+					font-family: inherit;
+					cursor: pointer;
+					text-decoration: none;
+					border: 1px solid transparent;
+					transition: background-color 120ms ease-out, border-color 120ms ease-out, transform 100ms ease-out;
+				}
+
+				.btn-ui:active {
+					transform: scale(0.97);
+				}
+
+				.btn-ui:disabled {
+					opacity: 0.6;
+					cursor: not-allowed;
+				}
+
+				.btn-bsky {
+					background-color: var(--brand-bsky);
+					color: var(--text-primary);
+					flex: 1;
+				}
+
+				.btn-bsky:hover:not(:disabled) {
+					background-color: var(--brand-bsky-hover);
+				}
+
+				.btn-secondary {
+					background-color: var(--bg-control);
+					color: var(--text-primary);
+				}
+
+				.btn-secondary:hover:not(:disabled) {
+					background-color: var(--bg-control-hover);
+				}
+
+				.btn-danger-ghost {
+					background-color: transparent;
+					border-color: var(--border-control);
+					color: var(--semantic-error);
+				}
+
+				.btn-danger-ghost:hover:not(:disabled) {
+					background-color: var(--semantic-error-bg);
+					border-color: var(--semantic-error);
+				}
+
+				.status-banner {
+					padding: 10px 12px;
+					border-radius: var(--radius-md);
+					font-size: 14px;
+					line-height: 1.4;
+					display: none;
+				}
+
+				.status-banner.success {
+					display: block;
+					background-color: var(--semantic-success-bg);
+					color: var(--semantic-success);
+					border: 1px solid var(--semantic-success);
+				}
+
+				.status-banner.error {
+					display: block;
+					background-color: var(--semantic-error-bg);
+					color: var(--semantic-error);
+					border: 1px solid var(--semantic-error);
+				}
+
+				.setting-meta-row {
+					display: flex;
+					align-items: center;
+					gap: 12px;
+					padding: 10px 0;
+					border-bottom: 1px solid var(--border-subtle);
+				}
+
+				.setting-meta-row:last-child {
+					border-bottom: none;
+					padding-bottom: 0;
+				}
+
+				.setting-thumb {
+					width: 40px;
+					height: 40px;
+					background-color: var(--bg-placeholder);
+					border-radius: var(--radius-sm);
+					overflow: hidden;
+					flex-shrink: 0;
+					display: flex;
+					align-items: center;
+					justify-content: center;
+				}
+
+				.setting-thumb img {
+					width: 100%;
+					height: 100%;
+					object-fit: cover;
+				}
+
+				.setting-meta-label {
+					font-size: 15px;
+					font-weight: 500;
+					color: var(--text-primary);
+				}
+
+				.setting-meta-value {
+					margin-left: auto;
+					font-size: 13px;
+					color: var(--text-muted);
+				}
+
+				/* Toast Notification — FLAT */
+				.toast-popup {
+					position: fixed;
+					bottom: 24px;
+					left: 50%;
+					transform: translate(-50%, 16px);
+					background-color: #1a1a1a;
+					color: var(--text-primary);
+					padding: 10px 20px;
+					border-radius: var(--radius-full);
+					font-size: 14px;
+					font-weight: 500;
+					border: 1px solid var(--border-control);
+					opacity: 0;
+					transition: opacity 160ms ease-out, transform 160ms ease-out;
+					pointer-events: none;
+					z-index: 50;
+				}
+
+				.toast-popup.visible {
+					opacity: 1;
+					transform: translate(-50%, 0);
+				}
+
+				@keyframes popIn {
+					from {
+						opacity: 0;
+						transform: scale(0.96);
+					}
+					to {
+						opacity: 1;
+						transform: scale(1);
+					}
+				}
+
+				@media (max-width: 640px) {
+					body {
+						padding: 16px 12px;
+					}
+					.profile-card {
+						min-height: auto;
+					}
+					.banner {
+						height: 200px;
+					}
+					.avatar-row {
+						margin-top: -90px;
+						flex-direction: column;
+						align-items: center;
+					}
+					.avatar-outline {
+						width: 180px;
+						height: 180px;
+					}
+					.avatar-inner {
+						width: 168px;
+						height: 168px;
+					}
+					.action-buttons {
+						position: static;
+						margin-top: 14px;
+						justify-content: center;
+					}
+					.profile-body {
+						padding: 16px 20px 28px;
+					}
+					.settings-drawer {
+						padding: 20px 16px;
+					}
+					.drawer-heading {
+						font-size: 26px;
+					}
+				}
+
+				@media (pointer: coarse) {
+					.social-btn {
+						width: 44px;
+						height: 44px;
+					}
+				}
+
+				@media (prefers-reduced-motion: reduce) {
+					* {
+						animation-duration: 0.01ms !important;
+						transition-duration: 0.01ms !important;
+					}
+				}
+			</style>
+		</head>
+		<body data-open-bluesky={ strconv.FormatBool(openBluesky) }>
+			<!-- Main Profile Card -->
+			<main class="profile-card" data-node-id="1:6">
+				<header class="card-top">
+					<a href="/" class="brand-title" data-node-id="2:19">arken.fun</a>
+				</header>
+
+				<div class="banner" data-node-id="1:4">
+					if data.BannerURL != "" {
+						<img id="cardBannerImg" src={ data.BannerURL } alt="Profile banner"/>
+					} else {
+						<img id="cardBannerImg" src="/static/assets/banner.svg" alt=""/>
+					}
+				</div>
+
+				<div class="avatar-row">
+					<div class="avatar-wrapper" data-node-id="2:15">
+						<div class="avatar-outline" data-node-id="2:13">
+							<div id="cardAvatarBox" class="avatar-inner" data-node-id="2:12">
+								if data.AvatarURL != "" {
+									<img
+										id="cardAvatarImg"
+										src={ data.AvatarURL }
+										alt={ data.Name }
+										onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+									/>
+									<span id="cardAvatarFallback" class="avatar-fallback" style="display: none;">
+										{ getFirstLetter(data.Name) }
+									</span>
+								} else {
+									<span id="cardAvatarFallback" class="avatar-fallback">
+										{ getFirstLetter(data.Name) }
+									</span>
+								}
+							</div>
+						</div>
+					</div>
+
+					<div class="action-buttons">
+						<button
+							type="button"
+							class="btn-action"
+							data-node-id="2:70"
+							onclick="copyProfileLink()"
+							title="Copy profile link"
+							aria-label="Copy profile link"
+						>
+							<svg width="24" height="24" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+								<path d="M14 20L10.6213 23.3787C9.44975 24.5503 9.44975 26.4497 10.6213 27.6213L12.8787 29.8787C14.0503 31.0503 15.9497 31.0503 17.1213 29.8787L22.3787 24.6213C23.5503 23.4497 23.5503 21.5503 22.3787 20.3787L21 19M19 21L18.6213 20.6213C17.4497 19.4497 17.4497 17.5503 18.6213 16.3787L23.8787 11.1213C25.0503 9.94975 26.9497 9.94975 28.1213 11.1213L30.3787 13.3787C31.5503 14.5503 31.5503 16.4497 30.3787 17.6213L26 22" stroke="white" stroke-width="2.2"></path>
+							</svg>
+						</button>
+
+						if !readOnly {
+							<button
+								type="button"
+								id="openSettingsBtn"
+								class="btn-action"
+								data-node-id="2:75"
+								aria-controls="settingsDrawer"
+								aria-expanded="false"
+								onclick="openSettingsDrawer(true, false)"
+								title="Profile settings"
+								aria-label="Profile settings"
+							>
+								<svg width="24" height="24" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+									<path d="M22.6077 13L9.60767 26L8.48643 30.1846C8.27914 30.9582 9.01998 31.6494 9.77739 31.3891L13.8275 29.9971M9.60767 26L13.8275 29.9971M13.8275 29.9971C13.941 29.9581 14.0441 29.8937 14.129 29.8088L26.7727 17.1651M22.6077 13L25.6077 10L26.8148 8.79289C27.0023 8.60536 27.2567 8.5 27.5219 8.5H30.2327C30.6853 8.5 31.0815 8.804 31.1986 9.24118L31.7884 11.4423C31.8809 11.7874 31.7822 12.1556 31.5296 12.4082L29.7727 14.1651M25.6077 10L29.7727 14.1651M29.7727 14.1651L26.7727 17.1651M22.6077 13L26.7727 17.1651" stroke="white" stroke-width="2.2"></path>
+								</svg>
+							</button>
+						}
+					</div>
+				</div>
+
+				<div class="profile-body">
+					<h1 id="cardName" class="name" data-node-id="2:16">{ data.Name }</h1>
+					<div class="handle-row">
+						<p id="cardHandle" class="handle" data-node-id="2:17">{"@"}{ data.Handle }</p>
+						if data.BlueskyConnected && data.BlueskyHandle != "" {
+							<a
+								id="cardBskyChip"
+								href={ templ.SafeURL(data.Bluesky) }
+								target="_blank"
+								rel="noopener noreferrer"
+								class="bsky-verified-chip"
+							>
+								<img src="/static/assets/bsky.png" alt="" width="13" height="13"/>
+								<span>Bluesky linked</span>
+							</a>
+						}
+					</div>
+
+					if data.Description != "" {
+						<p id="cardDescription" class="description" data-node-id="2:20">{ data.Description }</p>
+					} else {
+						<p id="cardDescription" class="description" data-node-id="2:20" style="display: none;"></p>
+					}
+
+					<ul id="cardTagsList" class="tags-container" style={ templ.SafeCSS(func() string { if !hasAnyTag(data.Tags) { return "display: none;" }; return "" }()) }>
+						for _, t := range data.Tags {
+							if strings.TrimSpace(t) != "" {
+								<li class="tag-item">{"#"}{ strings.TrimSpace(t) }</li>
+							}
+						}
+					</ul>
+
+					<div class="socials-area">
+						if !readOnly && !data.BlueskyConnected {
+							<button
+								type="button"
+								id="inlineLinkBskyBtn"
+								class="link-bsky-cta"
+								onclick="openSettingsDrawer(true, true)"
+							>
+								<img src="/static/assets/bsky.png" alt="" width="16" height="16"/>
+								<span>Link Bluesky to profile</span>
+							</button>
+						}
+
+						<div class="socials-bar" data-node-id="2:63">
+							<!-- Bluesky -->
+							if data.Bluesky != "" {
+								<a
+									id="socialBskyLink"
+									href={ templ.SafeURL(data.Bluesky) }
+									target="_blank"
+									rel="noopener noreferrer"
+									class="social-btn"
+									data-node-id="2:46"
+									title="Bluesky"
+									aria-label="Open Bluesky profile"
+								>
+									<img src="/static/assets/bsky.png" alt="Bluesky" width="16" height="16"/>
+								</a>
+							} else if !readOnly {
+								<button
+									type="button"
+									id="socialBskyBtn"
+									class="social-btn unlinked"
+									data-node-id="2:46"
+									onclick="openSettingsDrawer(true, true)"
+									title="Link Bluesky account"
+									aria-label="Link Bluesky account"
+								>
+									<img src="/static/assets/bsky.png" alt="Bluesky" width="16" height="16"/>
+								</button>
+							} else {
+								<span class="social-btn inactive" title="Bluesky not connected" aria-disabled="true">
+									<img src="/static/assets/bsky.png" alt="Bluesky" width="16" height="16"/>
+								</span>
+							}
+
+							<!-- Tangled -->
+							if data.Tangled != "" {
+								<a
+									href={ templ.SafeURL(data.Tangled) }
+									target="_blank"
+									rel="noopener noreferrer"
+									class="social-btn"
+									data-node-id="2:51"
+									title="Tangled"
+									aria-label="Open Tangled profile"
+								>
+									<img src="/static/assets/tangled.png" alt="Tangled" width="18" height="18"/>
+								</a>
+							} else {
+								<span class="social-btn inactive" title="Tangled not connected" aria-disabled="true">
+									<img src="/static/assets/tangled.png" alt="Tangled" width="18" height="18"/>
+								</span>
+							}
+
+							<!-- Streamplace -->
+							if data.Streamplace != "" {
+								<button
+									type="button"
+									id="openStreamplaceBtn"
+									class="social-btn"
+									data-node-id="2:60"
+									onclick="openStreamplaceModal()"
+									title="Streamplace"
+									aria-label="Show Streamplace handle"
+								>
+									<img src="/static/assets/streamplace.png" alt="Streamplace" width="18" height="18"/>
+								</button>
+							} else {
+								<span class="social-btn inactive" title="Streamplace not connected" aria-disabled="true">
+									<img src="/static/assets/streamplace.png" alt="Streamplace" width="18" height="18"/>
+								</span>
+							}
+
+							<!-- Pinkleap -->
+							if data.Pinkleap != "" {
+								<a
+									href={ templ.SafeURL(data.Pinkleap) }
+									target="_blank"
+									rel="noopener noreferrer"
+									class="social-btn"
+									data-node-id="2:62"
+									title="Pinkleap"
+									aria-label="Open Pinkleap profile"
+								>
+									<img src="/static/assets/pinkleap.png" alt="Pinkleap" width="18" height="18"/>
+								</a>
+							} else {
+								<span class="social-btn inactive" title="Pinkleap not connected" aria-disabled="true">
+									<img src="/static/assets/pinkleap.png" alt="Pinkleap" width="18" height="18"/>
+								</span>
+							}
+						</div>
+					</div>
+				</div>
+			</main>
+
+			<!-- Streamplace Float Modal -->
+			<div
+				id="streamplaceModal"
+				class="modal-overlay"
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="streamplaceHeading"
+				onclick="onModalOverlayClick(event)"
+			>
+				<div class="streamplace-card" data-node-id="25:2">
+					<button
+						type="button"
+						id="closeStreamplaceBtn"
+						class="modal-close"
+						onclick="closeStreamplaceModal()"
+						aria-label="Close Streamplace modal"
+					>
+						<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+							<line x1="18" y1="6" x2="6" y2="18"></line>
+							<line x1="6" y1="6" x2="18" y2="18"></line>
+						</svg>
+					</button>
+
+					<p id="streamplaceHeading" class="streamplace-heading" data-node-id="25:11">Streamplace</p>
+
+					<button
+						type="button"
+						class="streamplace-box"
+						data-node-id="25:9"
+						onclick="copyStreamplaceHandle()"
+					>
+						<span id="streamplaceHandleVal" class="streamplace-handle" data-node-id="25:10">
+							{ data.Streamplace }
+						</span>
+					</button>
+					<span class="streamplace-hint" data-node-id="25:13">Tap to copy</span>
+				</div>
+			</div>
+
+			if !readOnly {
+				<!-- Profile Settings & Bluesky Connection Drawer -->
+				<div id="drawerOverlay" class="drawer-overlay" onclick="openSettingsDrawer(false, false)"></div>
+				<aside
+					id="settingsDrawer"
+					class="settings-drawer"
+					role="dialog"
+					aria-modal="true"
+					aria-labelledby="settingsHeading"
+					data-node-id="6:80"
+				>
+					<div class="drawer-top">
+						<h2 id="settingsHeading" class="drawer-heading" data-node-id="11:2">Profile Settings</h2>
+						<button
+							type="button"
+							id="closeSettingsBtn"
+							class="modal-close"
+							style="position: static;"
+							onclick="openSettingsDrawer(false, false)"
+							aria-label="Close profile settings"
+						>
+							<svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+								<line x1="18" y1="6" x2="6" y2="18"></line>
+								<line x1="6" y1="6" x2="18" y2="18"></line>
+							</svg>
+						</button>
+					</div>
+
+					<!-- Bluesky Connection Card -->
+					<section class="drawer-card" aria-labelledby="bskyConnectHeading">
+						<div class="drawer-card-header">
+							<div class="drawer-card-title-wrap">
+								<img src="/static/assets/bsky.png" alt="" width="20" height="20"/>
+								<h3 id="bskyConnectHeading" class="drawer-card-title">Bluesky account</h3>
+							</div>
+							if data.BlueskyConnected {
+								<span id="bskyStatusBadge" class="status-pill status-pill-connected">Connected</span>
+							} else {
+								<span id="bskyStatusBadge" class="status-pill status-pill-disconnected">Not connected</span>
+							}
+						</div>
+
+						if data.BlueskyConnected && data.BlueskyHandle != "" {
+							<div id="bskyConnectedBox" class="connected-summary">
+								<div class="connected-mini-avatar">
+									if data.AvatarURL != "" {
+										<img src={ data.AvatarURL } alt={ data.BlueskyHandle }/>
+									} else {
+										<span>{ getFirstLetter(data.BlueskyHandle) }</span>
+									}
+								</div>
+								<div class="connected-meta">
+									<div class="connected-handle">{"@"}{ data.BlueskyHandle }</div>
+									if data.BlueskyDID != "" {
+										<div class="connected-did">{ data.BlueskyDID }</div>
+									}
+								</div>
+							</div>
+							<div id="bskyConnectedActions" class="connected-actions">
+								<a
+									href={ templ.SafeURL(data.Bluesky) }
+									target="_blank"
+									rel="noopener noreferrer"
+									class="btn-ui btn-secondary"
+								>
+									Open Bluesky
+								</a>
+								<button type="button" class="btn-ui btn-danger-ghost" onclick="disconnectBluesky()">
+									Unlink
+								</button>
+							</div>
+						} else {
+							<div id="bskyConnectedBox" class="connected-summary" style="display: none;"></div>
+							<div id="bskyConnectedActions" class="connected-actions" style="display: none;"></div>
+						}
+
+						<form id="bskyLinkForm" onsubmit="event.preventDefault(); connectBluesky();" novalidate>
+							<div class="field-group">
+								<label for="bskyHandleInput" class="field-label">Bluesky handle or profile URL</label>
+								<input
+									type="text"
+									id="bskyHandleInput"
+									class="field-input"
+									value={ data.BlueskyHandle }
+									placeholder="alice.bsky.social"
+									autocomplete="username"
+									spellcheck="false"
+									aria-describedby="bskyHandleHelp bskyHandleError"
+									onblur="validateBskyHandle()"
+								/>
+								<p id="bskyHandleHelp" class="field-help">
+									Verifies your ATProto identity and connects Bluesky to your Arken card.
+								</p>
+								<p id="bskyHandleError" class="field-error" style="display: none;"></p>
+							</div>
+
+							<label class="checkbox-row" style="margin-top: 12px;">
+								<input type="checkbox" id="bskySyncToggle" checked/>
+								<span>Sync avatar, banner, display name, and bio</span>
+							</label>
+
+							<details class="advanced-details" style="margin-top: 12px;">
+								<summary class="advanced-summary">
+									<span>Optional: verify with Bluesky App Password</span>
+									<span aria-hidden="true">+</span>
+								</summary>
+								<div class="advanced-body">
+									<label for="bskyAppPassInput" class="field-label">App Password</label>
+									<input
+										type="password"
+										id="bskyAppPassInput"
+										class="field-input"
+										placeholder="xxxx-xxxx-xxxx-xxxx"
+										autocomplete="current-password"
+									/>
+									<p class="field-help">
+										Use an App Password from Bluesky settings (never your main password) to sync private ATProto records.
+									</p>
+								</div>
+							</details>
+
+							<div id="bskyStatusBanner" class="status-banner" role="status" aria-live="polite" style="margin-top: 12px;"></div>
+
+							<div class="btn-row" style="margin-top: 16px;">
+								<button type="submit" id="bskyConnectBtn" class="btn-ui btn-bsky">
+									if data.BlueskyConnected {
+										Update Bluesky link
+									} else {
+										Connect Bluesky
+									}
+								</button>
+							</div>
+						</form>
+					</section>
+
+					<!-- Profile Details Editor (Name, Description, Tags, Avatar & Banner preview) -->
+					<section class="drawer-card" aria-labelledby="profileDetailsHeading">
+						<div class="drawer-card-header">
+							<h3 id="profileDetailsHeading" class="drawer-card-title">Profile details</h3>
+						</div>
+
+						<div>
+							<div class="setting-meta-row">
+								<div class="setting-thumb" data-node-id="11:3">
+									if data.AvatarURL != "" {
+										<img id="drawerAvatarPreview" src={ data.AvatarURL } alt="Avatar preview"/>
+									}
+								</div>
+								<span class="setting-meta-label" data-node-id="11:4">Avatar</span>
+								<span class="setting-meta-value">
+									if data.AvatarURL != "" {
+										Synced from Bluesky
+									} else {
+										Default
+									}
+								</span>
+							</div>
+
+							<div class="setting-meta-row">
+								<div class="setting-thumb" data-node-id="11:5">
+									if data.BannerURL != "" {
+										<img id="drawerBannerPreview" src={ data.BannerURL } alt="Banner preview"/>
+									} else {
+										<img id="drawerBannerPreview" src="/static/assets/banner.svg" alt="Banner preview"/>
+									}
+								</div>
+								<span class="setting-meta-label" data-node-id="11:6">Banner</span>
+								<span class="setting-meta-value">
+									if data.BannerURL != "" {
+										Synced from Bluesky
+									} else {
+										Default
+									}
+								</span>
+							</div>
+						</div>
+
+						<form id="profileUpdateForm" onsubmit="event.preventDefault(); saveProfileDetails();" novalidate>
+							<div class="field-group">
+								<label for="profileNameInput" class="field-label" data-node-id="11:9">Display name</label>
+								<input
+									type="text"
+									id="profileNameInput"
+									class="field-input"
+									value={ data.Name }
+									required
+								/>
+							</div>
+
+							<div class="field-group" style="margin-top: 12px;">
+								<label for="profileDescInput" class="field-label">Description</label>
+								<textarea
+									id="profileDescInput"
+									class="field-textarea"
+								>{ data.Description }</textarea>
+							</div>
+
+							<div class="field-group" style="margin-top: 12px;">
+								<label for="profileTagsInput" class="field-label">Tags (comma-separated)</label>
+								<input
+									type="text"
+									id="profileTagsInput"
+									class="field-input"
+									value={ joinTags(data.Tags) }
+									placeholder="atproto, bluesky, golang"
+								/>
+							</div>
+
+							<div id="profileStatusBanner" class="status-banner" role="status" aria-live="polite" style="margin-top: 12px;"></div>
+
+							<div class="btn-row" style="margin-top: 16px;">
+								<button type="submit" id="saveProfileBtn" class="btn-ui btn-secondary" style="flex: 1;">
+									Save changes
+								</button>
+							</div>
+						</form>
+					</section>
+				</aside>
+			}
+
+			<!-- Toast Notification -->
+			<div id="toast" class="toast-popup" role="status" aria-live="polite">Link copied to clipboard</div>
+
+			<script>
+				let lastTriggerEl = null;
+
+				function showToast(text) {
+					const el = document.getElementById('toast');
+					el.textContent = text;
+					el.classList.add('visible');
+					setTimeout(() => {
+						el.classList.remove('visible');
+					}, 2400);
+				}
+
+				function copyProfileLink() {
+					navigator.clipboard.writeText(window.location.href).then(() => {
+						showToast('Profile link copied');
+					}).catch(() => {
+						showToast('Could not copy link');
+					});
+				}
+
+				function copyStreamplaceHandle() {
+					const el = document.getElementById('streamplaceHandleVal');
+					const text = el ? el.textContent.trim() : '';
+					if (text) {
+						navigator.clipboard.writeText(text).then(() => {
+							showToast('Streamplace handle copied');
+						});
+					}
+				}
+
+				function openStreamplaceModal() {
+					lastTriggerEl = document.activeElement;
+					const m = document.getElementById('streamplaceModal');
+					m.classList.add('open');
+					document.body.classList.add('scroll-locked');
+					const closeBtn = document.getElementById('closeStreamplaceBtn');
+					if (closeBtn) closeBtn.focus();
+				}
+
+				function closeStreamplaceModal() {
+					const m = document.getElementById('streamplaceModal');
+					if (!m.classList.contains('open')) return;
+					m.classList.remove('open');
+					document.body.classList.remove('scroll-locked');
+					if (lastTriggerEl) lastTriggerEl.focus();
+				}
+
+				function onModalOverlayClick(e) {
+					if (e.target === e.currentTarget) {
+						closeStreamplaceModal();
+					}
+				}
+
+				function openSettingsDrawer(open, focusBluesky) {
+					const drawer = document.getElementById('settingsDrawer');
+					const overlay = document.getElementById('drawerOverlay');
+					const openBtn = document.getElementById('openSettingsBtn');
+					if (!drawer || !overlay) return;
+
+					if (open) {
+						lastTriggerEl = document.activeElement;
+						overlay.classList.add('open');
+						drawer.classList.add('open');
+						document.body.classList.add('scroll-locked');
+						if (openBtn) openBtn.setAttribute('aria-expanded', 'true');
+						if (focusBluesky) {
+							const bskyInput = document.getElementById('bskyHandleInput');
+							if (bskyInput) {
+								setTimeout(() => { bskyInput.focus(); bskyInput.select(); }, 80);
+							}
+						} else {
+							const closeBtn = document.getElementById('closeSettingsBtn');
+							if (closeBtn) setTimeout(() => closeBtn.focus(), 80);
+						}
+					} else {
+						if (!drawer.classList.contains('open')) return;
+						overlay.classList.remove('open');
+						drawer.classList.remove('open');
+						document.body.classList.remove('scroll-locked');
+						if (openBtn) openBtn.setAttribute('aria-expanded', 'false');
+						if (lastTriggerEl) lastTriggerEl.focus();
+					}
+				}
+
+				function cleanHandleClient(raw) {
+					return raw.trim()
+						.replace(/^@/, '')
+						.replace(/^https?:\/\/bsky\.app\/profile\//i, '')
+						.replace(/\/+$/, '')
+						.replace(/^@/, '');
+				}
+
+				function validateBskyHandle() {
+					const input = document.getElementById('bskyHandleInput');
+					const errEl = document.getElementById('bskyHandleError');
+					if (!input || !errEl) return true;
+					const val = cleanHandleClient(input.value);
+					if (!val) {
+						input.setAttribute('aria-invalid', 'true');
+						errEl.textContent = 'Enter your Bluesky handle (for example, alice.bsky.social).';
+						errEl.style.display = 'block';
+						return false;
+					}
+					if (!val.includes('.') && !val.startsWith('did:')) {
+						input.setAttribute('aria-invalid', 'true');
+						errEl.textContent = 'Use a full handle with a domain (for example, alice.bsky.social).';
+						errEl.style.display = 'block';
+						return false;
+					}
+					input.removeAttribute('aria-invalid');
+					errEl.style.display = 'none';
+					errEl.textContent = '';
+					return true;
+				}
+
+				function setBannerMessage(id, type, message) {
+					const el = document.getElementById(id);
+					if (!el) return;
+					el.className = 'status-banner';
+					if (!message) {
+						el.textContent = '';
+						return;
+					}
+					el.classList.add(type);
+					el.textContent = message;
+				}
+
+				async function connectBluesky() {
+					if (!validateBskyHandle()) return;
+
+					const btn = document.getElementById('bskyConnectBtn');
+					const handle = document.getElementById('bskyHandleInput').value;
+					const appPassword = document.getElementById('bskyAppPassInput').value;
+					const syncProfile = document.getElementById('bskySyncToggle').checked;
+
+					btn.disabled = true;
+					const prevLabel = btn.textContent;
+					btn.textContent = 'Connecting...';
+					setBannerMessage('bskyStatusBanner', '', '');
+
+					try {
+						const res = await fetch('/api/connect/bluesky', {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify({ handle, appPassword, syncProfile })
+						});
+						const data = await res.json();
+						if (!res.ok || !data.ok) {
+							setBannerMessage('bskyStatusBanner', 'error', data.error || 'Could not connect Bluesky.');
+							btn.disabled = false;
+							btn.textContent = prevLabel;
+							return;
+						}
+						setBannerMessage('bskyStatusBanner', 'success', 'Bluesky connected: @' + (data.profile.blueskyHandle || data.profile.handle));
+						showToast('Bluesky connected');
+						setTimeout(() => {
+							window.location.href = '/profile';
+						}, 450);
+					} catch (err) {
+						setBannerMessage('bskyStatusBanner', 'error', 'Network error while connecting to Bluesky.');
+						btn.disabled = false;
+						btn.textContent = prevLabel;
+					}
+				}
+
+				async function disconnectBluesky() {
+					setBannerMessage('bskyStatusBanner', '', '');
+					try {
+						const res = await fetch('/api/disconnect/bluesky', { method: 'POST' });
+						const data = await res.json();
+						if (!res.ok || !data.ok) {
+							setBannerMessage('bskyStatusBanner', 'error', data.error || 'Could not unlink Bluesky.');
+							return;
+						}
+						showToast('Bluesky unlinked');
+						window.location.href = '/profile';
+					} catch (err) {
+						setBannerMessage('bskyStatusBanner', 'error', 'Network error while unlinking Bluesky.');
+					}
+				}
+
+				async function saveProfileDetails() {
+					const btn = document.getElementById('saveProfileBtn');
+					const name = document.getElementById('profileNameInput').value.trim();
+					const description = document.getElementById('profileDescInput').value;
+					const tagsRaw = document.getElementById('profileTagsInput').value;
+					const tags = tagsRaw.split(',').map((t) => t.trim()).filter(Boolean);
+
+					if (!name) {
+						setBannerMessage('profileStatusBanner', 'error', 'Display name cannot be empty.');
+						document.getElementById('profileNameInput').focus();
+						return;
+					}
+
+					btn.disabled = true;
+					btn.textContent = 'Saving...';
+					setBannerMessage('profileStatusBanner', '', '');
+
+					try {
+						const res = await fetch('/api/profile/update', {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify({ name, description, tags })
+						});
+						const data = await res.json();
+						if (!res.ok || !data.ok) {
+							setBannerMessage('profileStatusBanner', 'error', data.error || 'Could not save profile.');
+							btn.disabled = false;
+							btn.textContent = 'Save changes';
+							return;
+						}
+						showToast('Changes saved');
+						window.location.href = '/profile';
+					} catch (err) {
+						setBannerMessage('profileStatusBanner', 'error', 'Network error while saving profile.');
+						btn.disabled = false;
+						btn.textContent = 'Save changes';
+					}
+				}
+
+				document.addEventListener('keydown', (e) => {
+					if (e.key === 'Escape') {
+						closeStreamplaceModal();
+						openSettingsDrawer(false, false);
+					}
+				});
+
+				if (document.body.dataset.openBluesky === 'true') {
+					window.addEventListener('DOMContentLoaded', () => {
+						openSettingsDrawer(true, true);
+					});
+				}
+			</script>
+		</body>
+	</html>
+}
+
+// page is the backward-compatible adapter converting positional arguments into ProfileData
 templ page(name string, description string, bluesky string, tangled string, streamplace string, pinkleap string, avatar string, tag1 string, tag2 string, tag3 string, tag4 string, tag5 string) {
-	<header>
-		<img src={ avatar } alt="Bsky Avatar" width="400" height="400">
-		<h2>{ name }</h2>
-		<p>{ description }</p>
-		<h6>#{ tag1 } #{ tag2 } #{ tag3 } #{ tag4 } #{ tag5 }</h6>
-		if bluesky != "" {
-			<a href={ bluesky }>bluesky</a>
-		}
-		if tangled != "" {
-			<a href={ tangled }>tangled</a>
-		}
-		if pinkleap != "" {
-			<a href={ pinkleap }>pinkleap</a>
-		}
-		if streamplace != "" {
-			<p>streamplace: { streamplace }</p>
-		}
-	</header>
+	@profilePage(ProfileData{
+		Name:             name,
+		Handle:           name,
+		Description:      description,
+		AvatarURL:        avatar,
+		Bluesky:          bluesky,
+		BlueskyConnected: bluesky != "",
+		Tangled:          tangled,
+		Streamplace:      streamplace,
+		Pinkleap:         pinkleap,
+		Tags:             []string{tag1, tag2, tag3, tag4, tag5},
+	}, false, false)
 }
